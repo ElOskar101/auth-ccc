@@ -1,4 +1,8 @@
 {
+  "snowfall": {
+    "stop": "Detener la nieve",
+    "start": "Iniciar la nieve"
+  },
   "login": {
     "loginTo": "Ingresar a",
     "username": "Usuario",

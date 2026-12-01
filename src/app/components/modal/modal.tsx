@@ -50,6 +50,7 @@ export const Modal = ({isOpen, onClose, children, size='xl'}:ModalProps)  => {
                 onClick={onClose}
             />
             <div
+                data-snow-surface
                 className={cn("relative z-10 w-full mx-4 bg-zinc-100 dark:bg-zinc-900 rounded-xl shadow-xl dark:text-gray-50 ", sizes[size])}
                 onClick={(e)=> e.stopPropagation()}
             >

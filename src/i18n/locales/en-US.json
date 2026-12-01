@@ -1,4 +1,8 @@
 {
+  "snowfall": {
+    "stop": "Stop snowfall",
+    "start": "Start snowfall"
+  },
   "login": {
     "loginTo": "Login to",
     "username": "Username",
