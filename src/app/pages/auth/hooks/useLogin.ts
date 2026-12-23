@@ -1,116 +1,109 @@
-import React, {useMemo} from "react";
+import React from "react";
+import {z} from "zod";
+import i18n from "i18next";
 import {LoginFormData} from "@/app/pages/auth/schema/login.schema.ts";
-import {useAppSelectorContext} from "@/app/pages/auth/context/AppSelectorContext.tsx";
-import {createHttpClient} from "@/app/libs/https.ts";
-import {
-    createBackupCodeVerification,
-    createLogin,
-    createRecoverPassword,
-    createTOTP, createUserInfoRequest
-} from "@/app/pages/auth/services/login.service.ts";
+import {authClient} from "@/app/libs/auth-client.ts";
+import {readToken, throwAuthError} from "@/app/libs/auth-error.ts";
 import {ApiError} from "@/app/types/error.type.ts";
 
-export interface LoginResponse {
-    token: string;
-    deviceId?: string;
-}
+const emailIdentifier = z.email();
 
-export interface UserInterface {
-    _id: string;
+export interface SessionUser {
+    id: string;
     username: string;
     email: string;
-    fullName: string;
-    urlImage: string;
+    name: string;
 }
 
+const asSessionUser = (value: object): SessionUser => {
+    const user = value as Partial<SessionUser> & {displayUsername?: string | null};
+    return {
+        id: user.id || "",
+        username: user.displayUsername || user.username || "",
+        email: user.email || "",
+        name: user.name || "",
+    };
+};
 
 export const useLogin = () => {
     const [isLoading, setIsLoading] = React.useState(false);
-    const { currentApp } = useAppSelectorContext();
-    const http = useMemo(() =>
-        createHttpClient(currentApp?.apiUrl || ''), [currentApp?.apiUrl])
-
-    const authService = useMemo(() => {
-        const loginService = createLogin(http)
-        const userService = createUserInfoRequest(http)
-        const totpCodeService = createTOTP(http)
-        const backupCode = createBackupCodeVerification(http)
-        const recoverService =  createRecoverPassword(http)
-        return {
-            ...loginService,
-            ...userService,
-            ...recoverService,
-            ...totpCodeService,
-            ...backupCode
-        }}, [http])
-
-
 
     const executeLogin = async (data: LoginFormData) => {
         setIsLoading(true);
-        const deviceId = localStorage.getItem("deviceId") || '';
-
         try {
-            return await authService.login(data, deviceId);
-        } catch (err: any) {
-            throw err as ApiError
+            const identifier = data.username.trim();
+            const result = emailIdentifier.safeParse(identifier).success
+                ? await authClient.signIn.email({email: identifier, password: data.password})
+                : await authClient.signIn.username({username: identifier, password: data.password});
+            if (result.error) throwAuthError(result.error);
+            return {
+                twoFactorRequired: Boolean(result.data && "twoFactorRedirect" in result.data && result.data.twoFactorRedirect),
+                token: readToken(result.data),
+            };
         } finally {
-            setIsLoading(false)
+            setIsLoading(false);
         }
-    }
+    };
+
+    const executeGetSession = async () => {
+        const result = await authClient.getSession();
+        if (result.error) throwAuthError(result.error);
+        if (!result.data?.user) return null;
+        return {
+            user: asSessionUser(result.data.user),
+            token: readToken(result.data),
+        };
+    };
+
+    const finishSecondFactor = async (error: {message?: string; status?: number; code?: string} | null, data: unknown) => {
+        if (error) throwAuthError(error);
+        const session = await executeGetSession();
+        if (!session) throw new ApiError(i18n.t("authErrors.SESSION_NOT_CREATED"), 401, null);
+        return {
+            user: session.user,
+            token: readToken(data) || session.token,
+        };
+    };
+
+    const executeTotp = async (code: string) => {
+        setIsLoading(true);
+        try {
+            const result = await authClient.twoFactor.verifyTotp({code, trustDevice: true});
+            return await finishSecondFactor(result.error, result.data);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const executeBackupCodeVerification = async (code: string) => {
+        setIsLoading(true);
+        try {
+            const result = await authClient.twoFactor.verifyBackupCode({code, trustDevice: true});
+            return await finishSecondFactor(result.error, result.data);
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
     const executeRecover = async (email: string) => {
-        setIsLoading(true)
-
+        setIsLoading(true);
         try {
-            return await authService.recover(email);
-        } catch (err: any) {
-            throw err as ApiError
+            const result = await authClient.requestPasswordReset({
+                email,
+                redirectTo: `${window.location.origin}/forgot-password`,
+            });
+            if (result.error) throwAuthError(result.error);
+            return result;
         } finally {
-            setIsLoading(false)
+            setIsLoading(false);
         }
-    }
-
-    const executeGetUserInfo = async (token: string) => {
-        setIsLoading(true)
-
-        try {
-            return await authService.userInfo(token);
-        } catch (err: any) {
-            throw err as ApiError
-        } finally {
-            setIsLoading(false)
-        }
-    }
-
-    const executeTotp = async (code: string, token:string) => {
-        setIsLoading(true)
-        try {
-            return await authService.verifyTotp(code, token);
-        } catch (err: any) {
-            throw err as ApiError
-        } finally {
-            setIsLoading(false)
-        }
-    }
-
-    const executeBackupCodeVerification = async (code: string, email:string) => {
-        setIsLoading(true)
-        try {
-            return await authService.verifyBackupCode(code, email);
-        } catch (err: any) {
-            throw err as ApiError
-        } finally {
-            setIsLoading(false)
-        }
-    }
+    };
 
     return {
         executeLogin,
-        executeGetUserInfo,
         executeRecover,
         executeTotp,
         executeBackupCodeVerification,
-        isLoading
-    }
-}
+        isLoading,
+    };
+};
