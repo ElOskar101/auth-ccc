@@ -1,10 +1,7 @@
-import React, {useMemo} from "react";
+import React from "react";
 import {z} from "zod";
 import i18n from "i18next";
 import {LoginFormData} from "@/app/pages/auth/schema/login.schema.ts";
-import {useAppSelectorContext} from "@/app/pages/auth/context/AppSelectorContext.tsx";
-import {createHttpClient} from "@/app/libs/https.ts";
-import {createRecoverPassword} from "@/app/pages/auth/services/login.service.ts";
 import {authClient} from "@/app/libs/auth-client.ts";
 import {readToken, throwAuthError} from "@/app/libs/auth-error.ts";
 import {ApiError} from "@/app/types/error.type.ts";
@@ -30,11 +27,6 @@ const asSessionUser = (value: object): SessionUser => {
 
 export const useLogin = () => {
     const [isLoading, setIsLoading] = React.useState(false);
-    const { currentApp } = useAppSelectorContext();
-    const http = useMemo(() =>
-        createHttpClient(currentApp?.apiUrl || ''), [currentApp?.apiUrl])
-
-    const authService = useMemo(() => createRecoverPassword(http), [http])
 
     const executeLogin = async (data: LoginFormData) => {
         setIsLoading(true);
@@ -94,16 +86,18 @@ export const useLogin = () => {
     };
 
     const executeRecover = async (email: string) => {
-        setIsLoading(true)
-
+        setIsLoading(true);
         try {
-            return await authService.recover(email);
-        } catch (err: any) {
-            throw err as ApiError
+            const result = await authClient.requestPasswordReset({
+                email,
+                redirectTo: `${window.location.origin}/forgot-password`,
+            });
+            if (result.error) throwAuthError(result.error);
+            return result;
         } finally {
-            setIsLoading(false)
+            setIsLoading(false);
         }
-    }
+    };
 
     return {
         executeLogin,

@@ -83,7 +83,8 @@
   "forgotPassword": {
     "redirectToLogin": "Redirigiendo...",
     "emailInstructions": "En tu bandeja de entrada recibirás instrucciones",
-    "successNotification": "Correo enviado con éxito"
+    "successNotification": "Correo enviado con éxito",
+    "missingToken": "El enlace de recuperación no incluye un token válido. Solicita uno nuevo."
   },
   "authErrors": {
     "ACCOUNT_NOT_APPROVED": "La cuenta necesita aprobación o está desactivada.",

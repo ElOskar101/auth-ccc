@@ -82,7 +82,8 @@
   "forgotPassword": {
     "redirectToLogin": "Redirecting...",
     "emailInstructions": "Instructions will be sent to your inbox",
-    "successNotification": "Email sent successfully"
+    "successNotification": "Email sent successfully",
+    "missingToken": "The recovery link does not include a valid token. Request a new one."
   },
   "authErrors": {
     "ACCOUNT_NOT_APPROVED": "The account needs approval or is deactivated.",

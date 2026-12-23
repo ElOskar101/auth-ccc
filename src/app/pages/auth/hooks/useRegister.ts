@@ -1,25 +1,10 @@
-import React, {useMemo} from "react";
-import {RegisterFormData, ForgotPasswordFormData} from "@/app/pages/auth/schema/register.schema.ts";
-import {createChangePassword} from "@/app/pages/auth/services/register.service.ts";
-import {useAppSelectorContext} from "@/app/pages/auth/context/AppSelectorContext.tsx";
-import {createHttpClient} from "@/app/libs/https.ts";
+import React from "react";
+import {RegisterFormData} from "@/app/pages/auth/schema/register.schema.ts";
 import {authClient} from "@/app/libs/auth-client.ts";
 import {throwAuthError} from "@/app/libs/auth-error.ts";
-import {ApiError} from "@/app/types/error.type.ts";
-
-export interface ChangePasswordInterface extends ForgotPasswordFormData {
-    email?: string | undefined;
-    recoveringCode?:string,
-}
 
 export const useRegister = () => {
     const [isLoading, setIsLoading] = React.useState(false);
-    const { currentApp } = useAppSelectorContext()
-
-    const http = useMemo(() =>
-        createHttpClient(currentApp?.apiUrl || ''), [currentApp?.apiUrl])
-
-    const registerService = useMemo(() => createChangePassword(http), [http])
 
     const executeRegister = async (data: RegisterFormData) => {
         setIsLoading(true);
@@ -37,20 +22,20 @@ export const useRegister = () => {
         }
     };
 
-    const executeChangePassword = async (data: ChangePasswordInterface) => {
-        setIsLoading(true)
+    const executeResetPassword = async (token: string, newPassword: string) => {
+        setIsLoading(true);
         try {
-            return await registerService.validateCode(data);
-        } catch (err: any) {
-            throw err as ApiError
+            const result = await authClient.resetPassword({token, newPassword});
+            if (result.error) throwAuthError(result.error);
+            return result;
         } finally {
-            setIsLoading(false)
+            setIsLoading(false);
         }
-    }
+    };
 
     return {
         executeRegister,
-        executeChangePassword,
-        isLoading
-    }
-}
+        executeResetPassword,
+        isLoading,
+    };
+};

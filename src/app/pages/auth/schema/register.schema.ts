@@ -34,20 +34,18 @@ export const registerSchema = z.object({
 
 export const forgotPasswordSchema = z.object({
     password: z.string()
-        .min(8)
-        .max(24)
+        .min(12)
+        .max(128)
         .trim()
-        .regex(/[0-9]/, 'register.formRules.passwordRule3')
-        .regex(/[a-zA-Z]/, 'register.formRules.passwordRule4').refine(
-            (value) => !/\s/.test(value),
-            {
-                message: "register.formRules.usernameRule6",
-            }
-        ),
-    repeatedPassword: z.string()
-        .min(8)
-        .max(24)
-        .trim()
+        .regex(/[0-9]/, "register.formRules.passwordRule3")
+        .regex(/[a-zA-Z]/, "register.formRules.passwordRule4")
+        .refine((value) => !/\s/.test(value), {
+            message: "register.formRules.passwordRule6",
+        }),
+    repeatedPassword: z.string().min(12).max(128).trim(),
+}).refine((value) => value.password === value.repeatedPassword, {
+    path: ["repeatedPassword"],
+    message: "register.formRules.passwordRule5",
 });
 
 export const passwordRules = [
