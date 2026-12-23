@@ -25,7 +25,8 @@
     "totpRule1": "6 digits required",
     "backupRule": "Use the backup code in the xxxxx-xxxxx format",
     "confirmIdentification": "Confirm your identification",
-    "sessionWithoutToken": "The session is open, but the API did not return the token the apps expect."
+    "sessionWithoutToken": "The session is open, but the API did not return the token the apps expect.",
+    "accountNotApproved": "This account needs administrator approval or is deactivated. You cannot sign in until it is enabled."
   },
   "register":{
     "fullName": "Name and last name",

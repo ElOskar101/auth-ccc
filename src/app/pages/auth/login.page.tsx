@@ -26,6 +26,8 @@ import {InputTOTP} from "@/app/components/ui/totp-input-masked.tsx";
 import {useApiHandler} from "@/app/hooks/userApiErrorHandler.ts";
 import {useNoIndex} from "@/app/hooks/useNoIndex.ts";
 import {buildAppRedirect, findAppForReturnUrl} from "@/app/pages/auth/libs/app-redirect.ts";
+import {readAuthErrorCode} from "@/app/libs/auth-error.ts";
+import {ApiError} from "@/app/types/error.type.ts";
 
 export const LoginPage = ()=> {
     useNoIndex();
@@ -43,6 +45,7 @@ export const LoginPage = ()=> {
     const { t } = useTranslation();
     const [isOpenModal, setIsOpenModal] = useState<boolean>(false);
     const [isLostPasswordOpenModal, setIsLostPasswordOpenModal] = useState<boolean>(false);
+    const [accountNotice, setAccountNotice] = useState("");
     const form = useForm<LoginFormData>({
         resolver: zodResolver(loginSchema),
         mode: 'onChange',
@@ -92,7 +95,17 @@ export const LoginPage = ()=> {
         handleRedirect(token);
     };
 
+    const showAccountNotice = (error: unknown) => {
+        if (error instanceof ApiError && readAuthErrorCode(error) === "ACCOUNT_NOT_APPROVED") {
+            setIsOpenModal(false);
+            setAccountNotice(t("login.accountNotApproved"));
+            return true;
+        }
+        return false;
+    };
+
     const onHandleLogin = async (data: LoginFormData) => {
+        setAccountNotice("");
         executeLogin(data).then(
             (result)=>{
                 if (result.twoFactorRequired) {
@@ -107,8 +120,8 @@ export const LoginPage = ()=> {
                 }
                 finishLogin(result.token);
             }
-        ).catch( (e:any) => {
-            handleError(e);
+        ).catch( (e: unknown) => {
+            if (!showAccountNotice(e)) handleError(e);
         });
     }
 
@@ -122,7 +135,7 @@ export const LoginPage = ()=> {
             setUser(result.user);
             finishLogin(result.token);
         }).catch((e: unknown) => {
-            handleError(e);
+            if (!showAccountNotice(e)) handleError(e);
         });
     }
 
@@ -178,6 +191,11 @@ export const LoginPage = ()=> {
                                     <InputPassword placeholder="●●●●●●●●" className="placeholder:tracking-wide"
                                                    {...form.register("password")}/>
                                 </div>
+                                {accountNotice && (
+                                    <p role="alert" className="rounded-md border border-amber-400/70 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/50 dark:bg-amber-950/40 dark:text-amber-100">
+                                        {accountNotice}
+                                    </p>
+                                )}
                                 <div className="mb-3 flex justify-end">
 
                                 <Button

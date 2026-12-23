@@ -1,12 +1,13 @@
 import {ApiError} from "@/app/types/error.type.ts";
 import {toast} from "sonner";
+import i18n from "i18next";
 
 export const useApiHandler = () => {
     const handleError = (error: unknown) => {
         if (error instanceof ApiError) {
             toast.warning(mapErrorMessage(error));
         } else {
-            toast.warning('Unexpected error occurred');
+            toast.warning(i18n.t("authErrors.UNEXPECTED"));
         }
     };
 
@@ -14,8 +15,7 @@ export const useApiHandler = () => {
 };
 
 export const mapErrorMessage = (error: ApiError) => {
-    console.error(error.status)
     if (error.status >= 500)
-        return 'Server error';
-    return error.message || 'Unhandled error'
+        return i18n.t("authErrors.SERVER");
+    return error.message || i18n.t("authErrors.UNKNOWN")
 };
