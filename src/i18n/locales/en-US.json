@@ -77,6 +77,32 @@
     "emailInstructions": "Instructions will be sent to your inbox",
     "successNotification": "Email sent successfully"
   },
+  "authErrors": {
+    "ACCOUNT_NOT_APPROVED": "The account needs approval or is deactivated.",
+    "USERNAME_IS_ALREADY_TAKEN": "That username is already taken.",
+    "USER_ALREADY_EXISTS": "An account with that email already exists.",
+    "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL": "An account with that email already exists.",
+    "INVALID_USERNAME": "The username is not valid.",
+    "INVALID_USERNAME_OR_PASSWORD": "Invalid username or password.",
+    "INVALID_EMAIL_OR_PASSWORD": "Invalid email or password.",
+    "INVALID_EMAIL": "The email is not valid.",
+    "INVALID_PASSWORD": "The password is not valid.",
+    "PASSWORD_TOO_SHORT": "The password must be at least 12 characters.",
+    "PASSWORD_TOO_LONG": "The password cannot exceed 128 characters.",
+    "INVALID_CODE": "The code is not valid.",
+    "INVALID_BACKUP_CODE": "The backup code is not valid.",
+    "INVALID_TWO_FACTOR_COOKIE": "Verification expired. Sign in again.",
+    "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE": "Too many attempts. Sign in again.",
+    "INVALID_TOKEN": "The recovery link expired or is not valid. Request a new one.",
+    "TOKEN_EXPIRED": "The recovery link expired. Request a new one.",
+    "INVALID_REDIRECT": "The recovery URL is not allowed.",
+    "RESET_PASSWORD_DISABLED": "Email password recovery is not enabled.",
+    "TOO_MANY_REQUESTS": "Too many attempts. Wait a minute.",
+    "SESSION_NOT_CREATED": "The session could not be created. Sign in again.",
+    "SERVER": "Server error.",
+    "UNEXPECTED": "An unexpected error occurred.",
+    "UNKNOWN": "The operation could not be completed. Check the data."
+  },
   "defaults": {
     "close": "Close",
     "accept": "Accept"

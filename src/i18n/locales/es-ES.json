@@ -78,6 +78,32 @@
     "emailInstructions": "En tu bandeja de entrada recibirás instrucciones",
     "successNotification": "Correo enviado con éxito"
   },
+  "authErrors": {
+    "ACCOUNT_NOT_APPROVED": "La cuenta necesita aprobación o está desactivada.",
+    "USERNAME_IS_ALREADY_TAKEN": "Ese nombre de usuario ya está en uso.",
+    "USER_ALREADY_EXISTS": "Ya existe una cuenta con ese correo.",
+    "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL": "Ya existe una cuenta con ese correo.",
+    "INVALID_USERNAME": "El nombre de usuario no es válido.",
+    "INVALID_USERNAME_OR_PASSWORD": "Usuario o contraseña inválidos.",
+    "INVALID_EMAIL_OR_PASSWORD": "Correo o contraseña inválidos.",
+    "INVALID_EMAIL": "El correo no es válido.",
+    "INVALID_PASSWORD": "La contraseña no es válida.",
+    "PASSWORD_TOO_SHORT": "La contraseña debe tener al menos 12 caracteres.",
+    "PASSWORD_TOO_LONG": "La contraseña no puede superar 128 caracteres.",
+    "INVALID_CODE": "El código no es válido.",
+    "INVALID_BACKUP_CODE": "El código de respaldo no es válido.",
+    "INVALID_TWO_FACTOR_COOKIE": "La verificación expiró. Inicia sesión de nuevo.",
+    "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE": "Demasiados intentos. Inicia sesión de nuevo.",
+    "INVALID_TOKEN": "El enlace de recuperación expiró o no es válido. Solicita uno nuevo.",
+    "TOKEN_EXPIRED": "El enlace de recuperación expiró. Solicita uno nuevo.",
+    "INVALID_REDIRECT": "La URL de recuperación no está permitida.",
+    "RESET_PASSWORD_DISABLED": "La recuperación de contraseña por correo no está habilitada.",
+    "TOO_MANY_REQUESTS": "Demasiados intentos. Espera un minuto.",
+    "SESSION_NOT_CREATED": "No se pudo crear la sesión. Inicia sesión de nuevo.",
+    "SERVER": "Error del servidor.",
+    "UNEXPECTED": "Ocurrió un error inesperado.",
+    "UNKNOWN": "No se pudo completar la operación. Revisa los datos."
+  },
   "defaults": {
     "close": "Cerrar",
     "accept": "Aceptar"
