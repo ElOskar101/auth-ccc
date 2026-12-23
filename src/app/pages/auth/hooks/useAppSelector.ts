@@ -68,6 +68,17 @@ const APPS: AppInfo[] = [
 
 ];
 
+if (import.meta.env.DEV && import.meta.env.VITE_LOCAL_CCC_API && import.meta.env.VITE_LOCAL_DASHBOARD) {
+    const api = new URL(import.meta.env.VITE_LOCAL_CCC_API);
+    const dashboard = new URL(import.meta.env.VITE_LOCAL_DASHBOARD);
+    if (![api, dashboard].every(url => ['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol === 'http:')) {
+        throw new Error('Local overrides require loopback URLs');
+    }
+    const app = APPS.find(item => item.id === 'cc')!;
+    app.apiUrl = api.origin + '/api/v2';
+    app.url = dashboard.origin + '/#';
+}
+
 export const useAppSelector = () => {
     const [currentApp, setCurrentApp] = useState<AppInfo | null>(APPS[0] ?? null);
 

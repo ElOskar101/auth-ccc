@@ -1,5 +1,5 @@
 import { Label, Input, Button, LinkButton } from "../../components/ui/";
-import {useNavigate} from "react-router-dom";
+import type {LoginStep} from "./services/dashboard-login.ts";
 import {AppSelector} from "@/app/pages/auth/components/app-selector.tsx";
 import React, {useEffect, useState} from "react";
 import {useTranslation} from "react-i18next";
@@ -29,19 +29,18 @@ import {useNoIndex} from "@/app/hooks/useNoIndex.ts";
 export const LoginPage = ()=> {
     useNoIndex();
 
-    const navigate = useNavigate();
     const {isLoading, executeLogin, executeGetUserInfo, executeRecover, executeTotp, executeBackupCodeVerification} = useLogin();
     const [email, setEmail] = useState('');
-    const [token, setToken] = useState('');
-    const [user, setUser] = useState<UserInterface>({} as UserInterface);
+    const [step, setStep] = useState<Exclude<LoginStep, {kind: 'complete'}> | null>(null);
+    const [user, setUser] = useState<UserInterface | null>(null);
     const {handleError} = useApiHandler();
     const {language} = useLanguageContext();
     const {currentApp, APPS, setCurrentApp} = useAppSelectorContext();
     const [searchParams] = useSearchParams();
     const [url, setUrl] = useState<URL|null>(null);
-    const mode:string = searchParams.get('mode') || 'prod';
+
     const { t } = useTranslation();
-    const [isOpenModal, setIsOpenModal] = useState<boolean>(false);
+    const isOpenModal = step !== null;
     const [isLostPasswordOpenModal, setIsLostPasswordOpenModal] = useState<boolean>(false);
     const form = useForm<LoginFormData>({
         resolver: zodResolver(loginSchema),
@@ -62,78 +61,73 @@ export const LoginPage = ()=> {
     }, [language]);
 
     useEffect(() => {
-
+        const encoded = searchParams.get('url');
+        if (!encoded) return;
         try {
-            const decodedURL = atob(searchParams.get("url") || "");
-            const validURL = new URL(decodedURL);
-            const app = validURL.href.includes('localhost') ? APPS.find(app => app.type === mode) : APPS.find(app => validURL.href.startsWith(app.url));
-            if (app){
-                setCurrentApp(app);
-                setUrl(validURL)
-            }else setUrl(validURL);
-        } catch {}
-    }, []);
+            const target = new URL(atob(encoded.replaceAll(' ', '+')));
+            const app = APPS.find(item => new URL(item.url).origin === target.origin);
+            if (!app || target.username || target.password) return;
+            setCurrentApp(app);
+            setUrl(target);
+        } catch {
+            // Invalid return addresses are ignored. Only registered apps can receive a token.
+        }
+    }, [APPS, searchParams, setCurrentApp]);
 
-    const handleRedirect = (token:string) => {
-        let href = `${url?.href ? url.href : currentApp?.url}/?key=${btoa(token)}`|| "";
-        console.log(href);
-        if (url){
-            const [path, hashQuery = ''] = url.hash.split('?');
-            const params = new URLSearchParams(hashQuery);
+    const handleRedirect = (token: string) => {
+        if (!currentApp || !token) return;
+        const target = new URL(currentApp.url);
+        if (currentApp.url.endsWith('#')) {
+            const hash = url?.origin === target.origin ? url.hash.slice(1) : '';
+            const route = new URL(target.origin + (hash.startsWith('/') ? hash : '/'));
+            const params = route.searchParams;
             params.set('key', btoa(token));
-            href = `${url.origin}/${path}?${params}`;
+            target.hash = route.pathname + '?' + params;
+        } else {
+            target.searchParams.set('key', btoa(token));
         }
-        navigate(href);
-    }
+        window.location.assign(target.href);
+    };
 
-    const onHandleLogin = async (data: LoginFormData) => {
-        executeLogin(data).then(
-            (result)=>{
-                let data = result.data as LoginResponse;
-                if (!data.token) return;
-                setToken(data.token);
+    const closeChallenge = () => {
+        if (totpForm.formState.isSubmitting) return;
+        setStep(null);
+        setUser(null);
+        totpForm.reset();
+    };
 
-                if (result.status === 200){
-                    handleRedirect(data.token);
-                }
-                /*For TOTP operations*/
-                if (result.status === 206){
-                    console.log(url);
-                    executeGetUserInfo(data.token).then(
-                        (result)=> {
-                            setIsOpenModal(true);
-                            console.log(result.data);
-                            setUser(result.data as UserInterface);
-                        }
-                    );
-                }
+    const onHandleLogin = async (data: LoginFormData, backup = false) => {
+        try {
+            const result = await executeLogin(data, backup);
+            if (result.kind === 'complete') return handleRedirect(result.token);
+            if (result.kind === 'legacy') {
+                const profile = await executeGetUserInfo(result.token);
+                setUser(profile.data as UserInterface);
             }
-        ).catch( (e:any) => {
-            handleError(e);
-        });
-    }
-
-    const onHandleTwoStep = (data: TotpForm) => {
-        if (data.backupCodeInstead){
-            executeBackupCodeVerification(data.code, user.email).then((r)=>{
-                const result = r.data as LoginResponse;
-                setIsOpenModal(false);
-                handleRedirect(result.token);
-            }).catch((e)=>{
-                handleError(e);
-            });
-        }else{
-            executeTotp(data.code, token).then(r => {
-                const result = r.data as LoginResponse;
-                setIsOpenModal(false);
-                if (result.deviceId)
-                    localStorage.setItem('deviceId', result.deviceId);
-                handleRedirect(result.token);
-            }).catch( (e) => {
-                handleError(e);
-            });
+            totpForm.reset({code: '', backupCodeInstead: backup});
+            setStep(result);
+        } catch (error) {
+            handleError(error);
         }
-    }
+    };
+
+    const onHandleTwoStep = async (data: TotpForm) => {
+        if (!step) return;
+        try {
+            if (step.kind === 'modern') {
+                handleRedirect(await step.verify(data.code));
+                return;
+            }
+            const response = data.backupCodeInstead && user
+                ? await executeBackupCodeVerification(data.code, user.email)
+                : await executeTotp(data.code, step.token);
+            const result = response.data as LoginResponse;
+            if (result.deviceId) localStorage.setItem('deviceId', result.deviceId);
+            handleRedirect(result.token);
+        } catch (error) {
+            handleError(error);
+        }
+    };
 
     const handleRecover = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -173,7 +167,7 @@ export const LoginPage = ()=> {
                     </CardHeader>
                     <CardBody>
                         {/* LoginPage Form */}
-                        <form className="" noValidate onSubmit={form.handleSubmit(onHandleLogin)}>
+                        <form className="" noValidate onSubmit={form.handleSubmit(data => onHandleLogin(data))}>
                             {/*<p className="text-center font-semibold dark:text-amber-500 text-md text-orange-600">{error || ' '}</p>*/}
                             <fieldset className="space-y-5">
                                 <div className="">
@@ -190,7 +184,7 @@ export const LoginPage = ()=> {
                                 <div className="mb-3 flex justify-end">
 
                                 <Button
-                                    disabled={!form.formState.isValid || isLoading}
+                                    disabled={!form.formState.isValid || isLoading || form.formState.isSubmitting}
                                     className="w-full"
                                     variant={currentApp?.type === "dev" ? "neutral" : "primary"}
                                     type="submit">
@@ -225,13 +219,14 @@ export const LoginPage = ()=> {
                     apps={APPS}
                     selectedAppId={currentApp && currentApp.id || ''}
                     onSelect={(appInfo) => {
+                        if (isLoading || form.formState.isSubmitting || isOpenModal) return;
                         setUrl(null);
                         setCurrentApp(appInfo)
                     }}
                 />
             </section>
             {/* TOTP code modal */}
-            <Modal isOpen={isOpenModal} onClose={() => setIsOpenModal(!isOpenModal)} size="md">
+            <Modal isOpen={isOpenModal} onClose={closeChallenge} size="md">
                 <ModalHeader>
                     {user?.username ? (
 
@@ -251,10 +246,10 @@ export const LoginPage = ()=> {
                             </div>
                         </div>
                     ) : (
-                        <p className="font-semibold">Confirm your identification</p>
+                        <p className="font-semibold">{t('login.confirmIdentity')}</p>
                     )}
 
-                    <RoundedTinyButton onClick={() => setIsOpenModal(!isOpenModal)}>
+                    <RoundedTinyButton onClick={closeChallenge}>
                         <IoCloseOutline />
                     </RoundedTinyButton>
                 </ModalHeader>
@@ -280,23 +275,29 @@ export const LoginPage = ()=> {
                             />
                             <Button
                                 type="submit"
-                                disabled={!totpForm.formState.isValid}
+                                disabled={!totpForm.formState.isValid || totpForm.formState.isSubmitting}
                                 variant="primary"
                             >
-                                <Spinner hidden={!isLoading} />
+                                <Spinner hidden={!totpForm.formState.isSubmitting} />
                                 {t('defaults.accept')}
                             </Button>
                         </div>
 
-                        <div className="flex gap-1">
-                            <input
-                                type="checkbox"
-                                {...totpForm.register('backupCodeInstead')}
-                            />
-                            <p className="text-gray-500 dark:text-gray-50">
+                        {step?.kind === 'modern' ? (
+                            <button type="button" className="text-blue-600 dark:text-blue-300"
+                                    disabled={totpForm.formState.isSubmitting}
+                                    onClick={() => {
+                                        closeChallenge();
+                                        void onHandleLogin(form.getValues(), true);
+                                    }}>
+                                {t('login.legacyBackup')}
+                            </button>
+                        ) : (
+                            <label className="flex gap-1 text-gray-500 dark:text-gray-50">
+                                <input type="checkbox" {...totpForm.register('backupCodeInstead')} />
                                 {t('login.backupCodeInstead')}
-                            </p>
-                        </div>
+                            </label>
+                        )}
                     </ModalBody>
                 </form>
             </Modal>

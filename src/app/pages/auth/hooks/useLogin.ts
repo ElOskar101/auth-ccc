@@ -1,3 +1,4 @@
+import {dashboardLogin, type LoginStep} from '../services/dashboard-login.ts';
 import React, {useMemo} from "react";
 import {LoginFormData} from "@/app/pages/auth/schema/login.schema.ts";
 import {useAppSelectorContext} from "@/app/pages/auth/context/AppSelectorContext.tsx";
@@ -46,16 +47,20 @@ export const useLogin = () => {
 
 
 
-    const executeLogin = async (data: LoginFormData) => {
+    const executeLogin = async (data: LoginFormData, backup = false): Promise<LoginStep> => {
         setIsLoading(true);
         const deviceId = localStorage.getItem("deviceId") || '';
-
         try {
-            return await authService.login(data, deviceId);
-        } catch (err: any) {
-            throw err as ApiError
+            const dashboard = currentApp?.id === 'cc' || currentApp?.id === 'dev-cc';
+            if (dashboard && !backup && import.meta.env.VITE_CCC_DASHBOARD_AUTH === 'true') {
+                return await dashboardLogin(http, data, deviceId);
+            }
+            const response = await authService.login(data, deviceId);
+            const {token} = response.data as LoginResponse;
+            if (!token || ![200, 206].includes(response.status)) throw new Error('Login failed');
+            return {kind: response.status === 206 ? 'legacy' : 'complete', token};
         } finally {
-            setIsLoading(false)
+            setIsLoading(false);
         }
     }
 

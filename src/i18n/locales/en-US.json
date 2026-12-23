@@ -21,6 +21,8 @@
     "devEnv": "For testing",
     "insertTotpCode": "Insert TOTP:",
     "insertBackupCode": "Insert backup code:",
+    "confirmIdentity": "Confirm your identity",
+    "legacyBackup": "Switch to legacy login and use a backup code",
     "backupCodeInstead": "Use backup code instead",
     "totpRule1": "6 digits required"
   },

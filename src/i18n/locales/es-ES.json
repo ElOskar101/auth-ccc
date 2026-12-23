@@ -21,6 +21,8 @@
     "devEnv": "Para pruebas",
     "insertTotpCode": "Insertar TOTP:",
     "insertBackupCode": "Código de respaldo:",
+    "confirmIdentity": "Confirma tu identidad",
+    "legacyBackup": "Volver al acceso anterior y usar un código de respaldo",
     "backupCodeInstead": "Usa código de respaldo",
     "totpRule1": "6 dígitos requeridos"
   },
