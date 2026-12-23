@@ -25,14 +25,14 @@ import {Card, CardBody, CardFooter, CardHeader} from "@/app/components/card";
 import {InputTOTP} from "@/app/components/ui/totp-input-masked.tsx";
 import {useApiHandler} from "@/app/hooks/userApiErrorHandler.ts";
 import {useNoIndex} from "@/app/hooks/useNoIndex.ts";
+import {buildAppRedirect, findAppForReturnUrl} from "@/app/pages/auth/libs/app-redirect.ts";
 
 export const LoginPage = ()=> {
     useNoIndex();
 
     const navigate = useNavigate();
-    const {isLoading, executeLogin, executeGetUserInfo, executeRecover, executeTotp, executeBackupCodeVerification} = useLogin();
+    const {isLoading, executeLogin, executeRecover, executeTotp, executeBackupCodeVerification} = useLogin();
     const [email, setEmail] = useState('');
-    const [token, setToken] = useState('');
     const [user, setUser] = useState<UserInterface>({} as UserInterface);
     const {handleError} = useApiHandler();
     const {language} = useLanguageContext();
@@ -66,47 +66,47 @@ export const LoginPage = ()=> {
         try {
             const decodedURL = atob(searchParams.get("url") || "");
             const validURL = new URL(decodedURL);
-            const app = validURL.href.includes('localhost') ? APPS.find(app => app.type === mode) : APPS.find(app => validURL.href.startsWith(app.url));
-            if (app){
-                setCurrentApp(app);
-                setUrl(validURL)
-            }else setUrl(validURL);
-        } catch {}
+            const localReturn = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+            const app = findAppForReturnUrl(validURL, APPS)
+                || (localReturn && (validURL.hostname === "localhost" || validURL.hostname === "127.0.0.1")
+                    ? APPS.find((item) => item.type === mode)
+                    : undefined);
+            if (!app) return;
+            setCurrentApp(app);
+            setUrl(validURL);
+        } catch {
+            // The return URL is optional.
+        }
     }, []);
 
     const handleRedirect = (token:string) => {
-        let href = `${url?.href ? url.href : currentApp?.url}/?key=${btoa(token)}`|| "";
-        console.log(href);
-        if (url){
-            const [path, hashQuery = ''] = url.hash.split('?');
-            const params = new URLSearchParams(hashQuery);
-            params.set('key', btoa(token));
-            href = `${url.origin}/${path}?${params}`;
-        }
-        navigate(href);
+        const href = buildAppRedirect(token, url, currentApp?.url);
+        if (href) navigate(href);
     }
+
+    const finishLogin = (token?: string) => {
+        if (!token) {
+            toast.warning(t("login.sessionWithoutToken"));
+            return;
+        }
+        handleRedirect(token);
+    };
 
     const onHandleLogin = async (data: LoginFormData) => {
         executeLogin(data).then(
             (result)=>{
-                let data = result.data as LoginResponse;
-                if (!data.token) return;
-                setToken(data.token);
-
-                if (result.status === 200){
-                    handleRedirect(data.token);
+                if (result.twoFactorRequired) {
+                    setUser({
+                        _id: "",
+                        username: data.username,
+                        email: data.username,
+                        fullName: data.username,
+                        urlImage: "",
+                    });
+                    setIsOpenModal(true);
+                    return;
                 }
-                /*For TOTP operations*/
-                if (result.status === 206){
-                    console.log(url);
-                    executeGetUserInfo(data.token).then(
-                        (result)=> {
-                            setIsOpenModal(true);
-                            console.log(result.data);
-                            setUser(result.data as UserInterface);
-                        }
-                    );
-                }
+                finishLogin(result.token);
             }
         ).catch( (e:any) => {
             handleError(e);
@@ -123,7 +123,7 @@ export const LoginPage = ()=> {
                 handleError(e);
             });
         }else{
-            executeTotp(data.code, token).then(r => {
+            executeTotp(data.code, '').then(r => {
                 const result = r.data as LoginResponse;
                 setIsOpenModal(false);
                 if (result.deviceId)
@@ -251,7 +251,7 @@ export const LoginPage = ()=> {
                             </div>
                         </div>
                     ) : (
-                        <p className="font-semibold">Confirm your identification</p>
+                        <p className="font-semibold">{t("login.confirmIdentification")}</p>
                     )}
 
                     <RoundedTinyButton onClick={() => setIsOpenModal(!isOpenModal)}>

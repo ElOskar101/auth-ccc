@@ -1,14 +1,18 @@
 import React, {useMemo} from "react";
+import {z} from "zod";
 import {LoginFormData} from "@/app/pages/auth/schema/login.schema.ts";
 import {useAppSelectorContext} from "@/app/pages/auth/context/AppSelectorContext.tsx";
 import {createHttpClient} from "@/app/libs/https.ts";
 import {
     createBackupCodeVerification,
-    createLogin,
     createRecoverPassword,
-    createTOTP, createUserInfoRequest
+    createTOTP
 } from "@/app/pages/auth/services/login.service.ts";
+import {authClient} from "@/app/libs/auth-client.ts";
+import {readToken, throwAuthError} from "@/app/libs/auth-error.ts";
 import {ApiError} from "@/app/types/error.type.ts";
+
+const emailIdentifier = z.email();
 
 export interface LoginResponse {
     token: string;
@@ -31,14 +35,10 @@ export const useLogin = () => {
         createHttpClient(currentApp?.apiUrl || ''), [currentApp?.apiUrl])
 
     const authService = useMemo(() => {
-        const loginService = createLogin(http)
-        const userService = createUserInfoRequest(http)
         const totpCodeService = createTOTP(http)
         const backupCode = createBackupCodeVerification(http)
         const recoverService =  createRecoverPassword(http)
         return {
-            ...loginService,
-            ...userService,
             ...recoverService,
             ...totpCodeService,
             ...backupCode
@@ -48,12 +48,16 @@ export const useLogin = () => {
 
     const executeLogin = async (data: LoginFormData) => {
         setIsLoading(true);
-        const deviceId = localStorage.getItem("deviceId") || '';
-
         try {
-            return await authService.login(data, deviceId);
-        } catch (err: any) {
-            throw err as ApiError
+            const identifier = data.username.trim();
+            const result = emailIdentifier.safeParse(identifier).success
+                ? await authClient.signIn.email({email: identifier, password: data.password})
+                : await authClient.signIn.username({username: identifier, password: data.password});
+            if (result.error) throwAuthError(result.error);
+            return {
+                twoFactorRequired: Boolean(result.data && "twoFactorRedirect" in result.data && result.data.twoFactorRedirect),
+                token: readToken(result.data),
+            };
         } finally {
             setIsLoading(false)
         }
@@ -64,18 +68,6 @@ export const useLogin = () => {
 
         try {
             return await authService.recover(email);
-        } catch (err: any) {
-            throw err as ApiError
-        } finally {
-            setIsLoading(false)
-        }
-    }
-
-    const executeGetUserInfo = async (token: string) => {
-        setIsLoading(true)
-
-        try {
-            return await authService.userInfo(token);
         } catch (err: any) {
             throw err as ApiError
         } finally {
@@ -107,7 +99,6 @@ export const useLogin = () => {
 
     return {
         executeLogin,
-        executeGetUserInfo,
         executeRecover,
         executeTotp,
         executeBackupCodeVerification,

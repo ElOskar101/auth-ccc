@@ -1,9 +1,8 @@
-// src/validation/login.schema.ts
-import { z } from 'zod';
+import {z} from "zod";
 
 export const loginSchema = z.object({
-    username: z.string().min(1),
-    password: z.string().min(1),
+    username: z.string().trim().min(1).max(254),
+    password: z.string().min(1).max(128),
 });
 
 export type LoginFormData = z.infer<typeof loginSchema>;

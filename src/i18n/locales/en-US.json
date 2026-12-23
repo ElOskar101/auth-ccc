@@ -22,7 +22,9 @@
     "insertTotpCode": "Insert TOTP:",
     "insertBackupCode": "Insert backup code:",
     "backupCodeInstead": "Use backup code instead",
-    "totpRule1": "6 digits required"
+    "totpRule1": "6 digits required",
+    "confirmIdentification": "Confirm your identification",
+    "sessionWithoutToken": "The session is open, but the API did not return the token the apps expect."
   },
   "register":{
     "fullName": "Name and last name",
