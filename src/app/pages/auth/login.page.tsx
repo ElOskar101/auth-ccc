@@ -20,7 +20,7 @@ import {IoCloseOutline} from "react-icons/io5";
 import {RoundedTinyButton} from "@/app/components/ui/rounded-tiny-button.tsx";
 import {Spinner} from "@/app/components/ui/spinner.tsx";
 import {useAppSelectorContext} from "@/app/pages/auth/context/AppSelectorContext.tsx";
-import {LoginResponse, useLogin, UserInterface} from "@/app/pages/auth/hooks/useLogin.ts";
+import {SessionUser, useLogin} from "@/app/pages/auth/hooks/useLogin.ts";
 import {Card, CardBody, CardFooter, CardHeader} from "@/app/components/card";
 import {InputTOTP} from "@/app/components/ui/totp-input-masked.tsx";
 import {useApiHandler} from "@/app/hooks/userApiErrorHandler.ts";
@@ -33,7 +33,7 @@ export const LoginPage = ()=> {
     const navigate = useNavigate();
     const {isLoading, executeLogin, executeRecover, executeTotp, executeBackupCodeVerification} = useLogin();
     const [email, setEmail] = useState('');
-    const [user, setUser] = useState<UserInterface>({} as UserInterface);
+    const [user, setUser] = useState<SessionUser | null>(null);
     const {handleError} = useApiHandler();
     const {language} = useLanguageContext();
     const {currentApp, APPS, setCurrentApp} = useAppSelectorContext();
@@ -97,11 +97,10 @@ export const LoginPage = ()=> {
             (result)=>{
                 if (result.twoFactorRequired) {
                     setUser({
-                        _id: "",
+                        id: "",
                         username: data.username,
                         email: data.username,
-                        fullName: data.username,
-                        urlImage: "",
+                        name: data.username,
                     });
                     setIsOpenModal(true);
                     return;
@@ -114,25 +113,17 @@ export const LoginPage = ()=> {
     }
 
     const onHandleTwoStep = (data: TotpForm) => {
-        if (data.backupCodeInstead){
-            executeBackupCodeVerification(data.code, user.email).then((r)=>{
-                const result = r.data as LoginResponse;
-                setIsOpenModal(false);
-                handleRedirect(result.token);
-            }).catch((e)=>{
-                handleError(e);
-            });
-        }else{
-            executeTotp(data.code, '').then(r => {
-                const result = r.data as LoginResponse;
-                setIsOpenModal(false);
-                if (result.deviceId)
-                    localStorage.setItem('deviceId', result.deviceId);
-                handleRedirect(result.token);
-            }).catch( (e) => {
-                handleError(e);
-            });
-        }
+        const verify = data.backupCodeInstead
+            ? executeBackupCodeVerification(data.code)
+            : executeTotp(data.code);
+
+        verify.then((result) => {
+            setIsOpenModal(false);
+            setUser(result.user);
+            finishLogin(result.token);
+        }).catch((e: unknown) => {
+            handleError(e);
+        });
     }
 
     const handleRecover = async (e: React.FormEvent) => {
@@ -239,11 +230,11 @@ export const LoginPage = ()=> {
                             <img
                                 className="rounded-full w-10 h-10 ring-1 ring-blue-400 p-1"
                                 alt="user"
-                                src={currentApp?.apiUrl.replace('api/v2', 'pictures/') + user.urlImage || '/new-ccc-isolated-logo.svg'}
+                                src="/new-ccc-isolated-logo.svg"
                             />
                             <div>
                                 <h2 className="font-semibold capitalize">
-                                    {user.fullName}
+                                    {user.name}
                                 </h2>
                                 <p className="text-sm text-zinc-700 dark:text-gray-200 capitalize">
                                     {'@' + user.username}

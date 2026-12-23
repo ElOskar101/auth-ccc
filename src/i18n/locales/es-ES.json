@@ -23,6 +23,7 @@
     "insertBackupCode": "Código de respaldo:",
     "backupCodeInstead": "Usa código de respaldo",
     "totpRule1": "6 dígitos requeridos",
+    "backupRule": "Usa el código de respaldo con el formato xxxxx-xxxxx",
     "confirmIdentification": "Confirma tu identificación",
     "sessionWithoutToken": "La sesión quedó abierta, pero el API no devolvió el token que las apps esperan."
   },

@@ -1,32 +1,32 @@
 import React, {useMemo} from "react";
 import {z} from "zod";
+import i18n from "i18next";
 import {LoginFormData} from "@/app/pages/auth/schema/login.schema.ts";
 import {useAppSelectorContext} from "@/app/pages/auth/context/AppSelectorContext.tsx";
 import {createHttpClient} from "@/app/libs/https.ts";
-import {
-    createBackupCodeVerification,
-    createRecoverPassword,
-    createTOTP
-} from "@/app/pages/auth/services/login.service.ts";
+import {createRecoverPassword} from "@/app/pages/auth/services/login.service.ts";
 import {authClient} from "@/app/libs/auth-client.ts";
 import {readToken, throwAuthError} from "@/app/libs/auth-error.ts";
 import {ApiError} from "@/app/types/error.type.ts";
 
 const emailIdentifier = z.email();
 
-export interface LoginResponse {
-    token: string;
-    deviceId?: string;
-}
-
-export interface UserInterface {
-    _id: string;
+export interface SessionUser {
+    id: string;
     username: string;
     email: string;
-    fullName: string;
-    urlImage: string;
+    name: string;
 }
 
+const asSessionUser = (value: object): SessionUser => {
+    const user = value as Partial<SessionUser> & {displayUsername?: string | null};
+    return {
+        id: user.id || "",
+        username: user.displayUsername || user.username || "",
+        email: user.email || "",
+        name: user.name || "",
+    };
+};
 
 export const useLogin = () => {
     const [isLoading, setIsLoading] = React.useState(false);
@@ -34,17 +34,7 @@ export const useLogin = () => {
     const http = useMemo(() =>
         createHttpClient(currentApp?.apiUrl || ''), [currentApp?.apiUrl])
 
-    const authService = useMemo(() => {
-        const totpCodeService = createTOTP(http)
-        const backupCode = createBackupCodeVerification(http)
-        const recoverService =  createRecoverPassword(http)
-        return {
-            ...recoverService,
-            ...totpCodeService,
-            ...backupCode
-        }}, [http])
-
-
+    const authService = useMemo(() => createRecoverPassword(http), [http])
 
     const executeLogin = async (data: LoginFormData) => {
         setIsLoading(true);
@@ -59,9 +49,49 @@ export const useLogin = () => {
                 token: readToken(result.data),
             };
         } finally {
-            setIsLoading(false)
+            setIsLoading(false);
         }
-    }
+    };
+
+    const executeGetSession = async () => {
+        const result = await authClient.getSession();
+        if (result.error) throwAuthError(result.error);
+        if (!result.data?.user) return null;
+        return {
+            user: asSessionUser(result.data.user),
+            token: readToken(result.data),
+        };
+    };
+
+    const finishSecondFactor = async (error: {message?: string; status?: number; code?: string} | null, data: unknown) => {
+        if (error) throwAuthError(error);
+        const session = await executeGetSession();
+        if (!session) throw new ApiError(i18n.t("authErrors.SESSION_NOT_CREATED"), 401, null);
+        return {
+            user: session.user,
+            token: readToken(data) || session.token,
+        };
+    };
+
+    const executeTotp = async (code: string) => {
+        setIsLoading(true);
+        try {
+            const result = await authClient.twoFactor.verifyTotp({code, trustDevice: true});
+            return await finishSecondFactor(result.error, result.data);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const executeBackupCodeVerification = async (code: string) => {
+        setIsLoading(true);
+        try {
+            const result = await authClient.twoFactor.verifyBackupCode({code, trustDevice: true});
+            return await finishSecondFactor(result.error, result.data);
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
     const executeRecover = async (email: string) => {
         setIsLoading(true)
@@ -75,33 +105,11 @@ export const useLogin = () => {
         }
     }
 
-    const executeTotp = async (code: string, token:string) => {
-        setIsLoading(true)
-        try {
-            return await authService.verifyTotp(code, token);
-        } catch (err: any) {
-            throw err as ApiError
-        } finally {
-            setIsLoading(false)
-        }
-    }
-
-    const executeBackupCodeVerification = async (code: string, email:string) => {
-        setIsLoading(true)
-        try {
-            return await authService.verifyBackupCode(code, email);
-        } catch (err: any) {
-            throw err as ApiError
-        } finally {
-            setIsLoading(false)
-        }
-    }
-
     return {
         executeLogin,
         executeRecover,
         executeTotp,
         executeBackupCodeVerification,
-        isLoading
-    }
-}
+        isLoading,
+    };
+};

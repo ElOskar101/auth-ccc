@@ -17,20 +17,26 @@ export const InputTOTP = ({
                           }: InputTOTPProps) => {
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = forBackupCode ? e.target.value.toUpperCase() :  e.target.value.replace(/\D/g, '').slice(0, 6)
-        onChange(value)
+        const raw = e.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 10)
+        const next = forBackupCode
+            ? (raw.length > 5 ? `${raw.slice(0, 5)}-${raw.slice(5)}` : raw)
+            : e.target.value.replace(/\D/g, "").slice(0, 6)
+        onChange(next)
     }
 
     return (
         <input
             {...props}
             type="text"
-            inputMode="numeric"
+            inputMode={forBackupCode ? "text" : "numeric"}
             autoComplete="one-time-code"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
             value={value}
             onChange={handleChange}
-            maxLength={6}
-            placeholder={forBackupCode ? "WF6MC9" : "123456"}
+            maxLength={forBackupCode ? 11 : 6}
+            placeholder={forBackupCode ? "ab12C-9xzQ1" : "123456"}
             className={cn(
                 'w-full text-center tracking-widest text-lg font-mono',
                 'border rounded-lg px-4 py-2',
