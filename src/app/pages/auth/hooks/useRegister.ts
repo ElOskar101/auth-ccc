@@ -1,8 +1,10 @@
 import React, {useMemo} from "react";
 import {RegisterFormData, ForgotPasswordFormData} from "@/app/pages/auth/schema/register.schema.ts";
-import {createChangePassword, createRegister} from "@/app/pages/auth/services/register.service.ts";
+import {createChangePassword} from "@/app/pages/auth/services/register.service.ts";
 import {useAppSelectorContext} from "@/app/pages/auth/context/AppSelectorContext.tsx";
 import {createHttpClient} from "@/app/libs/https.ts";
+import {authClient} from "@/app/libs/auth-client.ts";
+import {throwAuthError} from "@/app/libs/auth-error.ts";
 import {ApiError} from "@/app/types/error.type.ts";
 
 export interface ChangePasswordInterface extends ForgotPasswordFormData {
@@ -17,24 +19,24 @@ export const useRegister = () => {
     const http = useMemo(() =>
         createHttpClient(currentApp?.apiUrl || ''), [currentApp?.apiUrl])
 
-    const registerService = useMemo(() => {
-            const createRegisterService = createRegister(http)
-            const changePassword = createChangePassword(http)
-            return {...createRegisterService, ...changePassword}
-        }
-        , [http])
-
+    const registerService = useMemo(() => createChangePassword(http), [http])
 
     const executeRegister = async (data: RegisterFormData) => {
-        setIsLoading(true)
+        setIsLoading(true);
         try {
-            return await registerService.register(data);
-        } catch (err: any) {
-            throw err as ApiError
+            const result = await authClient.signUp.email({
+                name: data.fullName,
+                email: data.email,
+                password: data.password,
+                username: data.username,
+            });
+            if (result.error) throwAuthError(result.error);
+            return result;
         } finally {
-            setIsLoading(false)
+            setIsLoading(false);
         }
-    }
+    };
+
     const executeChangePassword = async (data: ChangePasswordInterface) => {
         setIsLoading(true)
         try {
@@ -45,7 +47,6 @@ export const useRegister = () => {
             setIsLoading(false)
         }
     }
-
 
     return {
         executeRegister,

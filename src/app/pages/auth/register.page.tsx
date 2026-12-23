@@ -51,11 +51,11 @@ export const RegisterPage = ()=> {
     }, [language, APPS]);
 
     const onHandleRegister = async (data: RegisterFormData) => {
-        const toastId = toast.loading('Creating Account...');
+        const toastId = toast.loading(t('register.creatingAccount'));
         executeRegister(data).then(()=>{
-            toast.success('Account created successfully', {id: toastId, action: {label:t('register.goToLogin'), onClick: () => navigate('/login', {replace: true})}});
+            toast.success(t('register.pendingApproval'), {id: toastId, action: {label:t('register.goToLogin'), onClick: () => navigate('/login', {replace: true})}});
             form.reset();
-        }).catch((e: any) => {
+        }).catch((e: unknown) => {
             toast.dismiss(toastId);
             handleError(e);
         });
@@ -83,7 +83,7 @@ export const RegisterPage = ()=> {
                     }
                     <p className="text-center my-4 dark:text-amber-500 text-md text-orange-400">{currentApp?.type === "dev" ? t('register.accountForDevelopersWarning'): ""}</p>
                 </CardHeader>
-                <CardBody onClick={()=>{console.log(form.formState.errors, form.formState.isValid)}}>
+                <CardBody>
                     <form noValidate onSubmit={form.handleSubmit(onHandleRegister)} >
                         <fieldset className="space-y-3">
                             <div className="" >
