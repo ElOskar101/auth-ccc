@@ -19,21 +19,20 @@ import {IoCloseOutline} from "react-icons/io5";
 import {RoundedTinyButton} from "@/app/components/ui/rounded-tiny-button.tsx";
 import {Spinner} from "@/app/components/ui/spinner.tsx";
 import {useAppSelectorContext} from "@/app/pages/auth/context/AppSelectorContext.tsx";
-import {SessionUser, useLogin} from "@/app/pages/auth/hooks/useLogin.ts";
+import {useLogin} from "@/app/pages/auth/hooks/useLogin.ts";
 import {Card, CardBody, CardFooter, CardHeader} from "@/app/components/card";
 import {InputTOTP} from "@/app/components/ui/totp-input-masked.tsx";
 import {useApiHandler} from "@/app/hooks/userApiErrorHandler.ts";
 import {useNoIndex} from "@/app/hooks/useNoIndex.ts";
 import {buildAppRedirect, findAppForReturnUrl} from "@/app/pages/auth/libs/app-redirect.ts";
-import {readAuthErrorCode} from "@/app/libs/auth-error.ts";
-import {ApiError} from "@/app/types/error.type.ts";
+import {AuthError} from "@dr/auth-client";
 
 export const LoginPage = ()=> {
     useNoIndex();
 
     const {isLoading, executeLogin, executeRecover, executeTotp, executeBackupCodeVerification} = useLogin();
     const [email, setEmail] = useState('');
-    const [user, setUser] = useState<SessionUser | null>(null);
+    const [identifier, setIdentifier] = useState("");
     const {handleError} = useApiHandler();
     const {language} = useLanguageContext();
     const {currentApp, APPS, setCurrentApp} = useAppSelectorContext();
@@ -94,7 +93,7 @@ export const LoginPage = ()=> {
     };
 
     const showAccountNotice = (error: unknown) => {
-        if (error instanceof ApiError && readAuthErrorCode(error) === "ACCOUNT_NOT_APPROVED") {
+        if (error instanceof AuthError && error.code === "ACCOUNT_NOT_APPROVED") {
             setIsOpenModal(false);
             setAccountNotice(t("login.accountNotApproved"));
             return true;
@@ -107,12 +106,7 @@ export const LoginPage = ()=> {
         executeLogin(data).then(
             (result)=>{
                 if (result.twoFactorRequired) {
-                    setUser({
-                        id: "",
-                        username: data.username,
-                        email: data.username,
-                        name: data.username,
-                    });
+                    setIdentifier(data.username);
                     setIsOpenModal(true);
                     return;
                 }
@@ -130,7 +124,6 @@ export const LoginPage = ()=> {
 
         verify.then((result) => {
             setIsOpenModal(false);
-            setUser(result.user);
             finishLogin(result.token);
         }).catch((e: unknown) => {
             if (!showAccountNotice(e)) handleError(e);
@@ -240,7 +233,7 @@ export const LoginPage = ()=> {
             {/* TOTP code modal */}
             <Modal isOpen={isOpenModal} onClose={() => setIsOpenModal(!isOpenModal)} size="md">
                 <ModalHeader>
-                    {user?.username ? (
+                    {identifier ? (
 
                         <div className="flex gap-3 items-center">
                             <img
@@ -250,10 +243,10 @@ export const LoginPage = ()=> {
                             />
                             <div>
                                 <h2 className="font-semibold capitalize">
-                                    {user.name}
+                                    {identifier}
                                 </h2>
                                 <p className="text-sm text-zinc-700 dark:text-gray-200 capitalize">
-                                    {'@' + user.username}
+                                    {'@' + identifier}
                                 </p>
                             </div>
                         </div>
