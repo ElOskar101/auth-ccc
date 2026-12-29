@@ -3,7 +3,7 @@
 Set `VITE_AUTH_API_URL` to the Auth API origin before building. The default uses the portal origin.
 
 Run `npm ci` with Git read access to the private repository `fabmnt/dr-secure-exchange`,
-including in CI and hosting builds. The portal pins the root SDK to a Git commit
+including in CI and hosting builds. The portal uses the root SDK tag `v0.4.0`
 and imports `@dr/secure-exchange/auth` with its Better Auth peer. The project permits direct Git
 dependencies on npm 12. Configure credentials through the Git environment, outside
 the project and browser bundle.
