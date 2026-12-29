@@ -1,5 +1,4 @@
 import { Label, Input, Button, LinkButton } from "../../components/ui/";
-import {useNavigate} from "react-router-dom";
 import {AppSelector} from "@/app/pages/auth/components/app-selector.tsx";
 import React, {useEffect, useState} from "react";
 import {useTranslation} from "react-i18next";
@@ -20,20 +19,20 @@ import {IoCloseOutline} from "react-icons/io5";
 import {RoundedTinyButton} from "@/app/components/ui/rounded-tiny-button.tsx";
 import {Spinner} from "@/app/components/ui/spinner.tsx";
 import {useAppSelectorContext} from "@/app/pages/auth/context/AppSelectorContext.tsx";
-import {LoginResponse, useLogin, UserInterface} from "@/app/pages/auth/hooks/useLogin.ts";
+import {useLogin} from "@/app/pages/auth/hooks/useLogin.ts";
 import {Card, CardBody, CardFooter, CardHeader} from "@/app/components/card";
 import {InputTOTP} from "@/app/components/ui/totp-input-masked.tsx";
 import {useApiHandler} from "@/app/hooks/userApiErrorHandler.ts";
 import {useNoIndex} from "@/app/hooks/useNoIndex.ts";
+import {buildAppRedirect, findAppForReturnUrl} from "@/app/pages/auth/libs/app-redirect.ts";
+import {AuthError} from "@dr/secure-exchange/auth";
 
 export const LoginPage = ()=> {
     useNoIndex();
 
-    const navigate = useNavigate();
-    const {isLoading, executeLogin, executeGetUserInfo, executeRecover, executeTotp, executeBackupCodeVerification} = useLogin();
+    const {isLoading, executeLogin, executeRecover, executeTotp, executeBackupCodeVerification} = useLogin();
     const [email, setEmail] = useState('');
-    const [token, setToken] = useState('');
-    const [user, setUser] = useState<UserInterface>({} as UserInterface);
+    const [identifier, setIdentifier] = useState("");
     const {handleError} = useApiHandler();
     const {language} = useLanguageContext();
     const {currentApp, APPS, setCurrentApp} = useAppSelectorContext();
@@ -43,6 +42,7 @@ export const LoginPage = ()=> {
     const { t } = useTranslation();
     const [isOpenModal, setIsOpenModal] = useState<boolean>(false);
     const [isLostPasswordOpenModal, setIsLostPasswordOpenModal] = useState<boolean>(false);
+    const [accountNotice, setAccountNotice] = useState("");
     const form = useForm<LoginFormData>({
         resolver: zodResolver(loginSchema),
         mode: 'onChange',
@@ -66,73 +66,68 @@ export const LoginPage = ()=> {
         try {
             const decodedURL = atob(searchParams.get("url") || "");
             const validURL = new URL(decodedURL);
-            const app = validURL.href.includes('localhost') ? APPS.find(app => app.type === mode) : APPS.find(app => validURL.href.startsWith(app.url));
-            if (app){
-                setCurrentApp(app);
-                setUrl(validURL)
-            }else setUrl(validURL);
-        } catch {}
+            const localReturn = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+            const app = findAppForReturnUrl(validURL, APPS)
+                || (localReturn && (validURL.hostname === "localhost" || validURL.hostname === "127.0.0.1")
+                    ? APPS.find((item) => item.type === mode)
+                    : undefined);
+            if (!app) return;
+            setCurrentApp(app);
+            setUrl(validURL);
+        } catch {
+            // The return URL is optional.
+        }
     }, []);
 
     const handleRedirect = (token:string) => {
-        let href = `${url?.href ? url.href : currentApp?.url}/?key=${btoa(token)}`|| "";
-        console.log(href);
-        if (url){
-            const [path, hashQuery = ''] = url.hash.split('?');
-            const params = new URLSearchParams(hashQuery);
-            params.set('key', btoa(token));
-            href = `${url.origin}/${path}?${params}`;
-        }
-        navigate(href);
+        const href = buildAppRedirect(token, url, currentApp?.url);
+        if (href) window.location.replace(href);
     }
 
+    const finishLogin = (token?: string) => {
+        if (!token) {
+            toast.warning(t("login.sessionWithoutToken"));
+            return;
+        }
+        handleRedirect(token);
+    };
+
+    const showAccountNotice = (error: unknown) => {
+        if (error instanceof AuthError && error.code === "ACCOUNT_NOT_APPROVED") {
+            setIsOpenModal(false);
+            setAccountNotice(t("login.accountNotApproved"));
+            return true;
+        }
+        return false;
+    };
+
     const onHandleLogin = async (data: LoginFormData) => {
+        setAccountNotice("");
         executeLogin(data).then(
             (result)=>{
-                let data = result.data as LoginResponse;
-                if (!data.token) return;
-                setToken(data.token);
-
-                if (result.status === 200){
-                    handleRedirect(data.token);
+                if (result.twoFactorRequired) {
+                    setIdentifier(data.username);
+                    setIsOpenModal(true);
+                    return;
                 }
-                /*For TOTP operations*/
-                if (result.status === 206){
-                    console.log(url);
-                    executeGetUserInfo(data.token).then(
-                        (result)=> {
-                            setIsOpenModal(true);
-                            console.log(result.data);
-                            setUser(result.data as UserInterface);
-                        }
-                    );
-                }
+                finishLogin(result.token);
             }
-        ).catch( (e:any) => {
-            handleError(e);
+        ).catch( (e: unknown) => {
+            if (!showAccountNotice(e)) handleError(e);
         });
     }
 
     const onHandleTwoStep = (data: TotpForm) => {
-        if (data.backupCodeInstead){
-            executeBackupCodeVerification(data.code, user.email).then((r)=>{
-                const result = r.data as LoginResponse;
-                setIsOpenModal(false);
-                handleRedirect(result.token);
-            }).catch((e)=>{
-                handleError(e);
-            });
-        }else{
-            executeTotp(data.code, token).then(r => {
-                const result = r.data as LoginResponse;
-                setIsOpenModal(false);
-                if (result.deviceId)
-                    localStorage.setItem('deviceId', result.deviceId);
-                handleRedirect(result.token);
-            }).catch( (e) => {
-                handleError(e);
-            });
-        }
+        const verify = data.backupCodeInstead
+            ? executeBackupCodeVerification(data.code)
+            : executeTotp(data.code);
+
+        verify.then((result) => {
+            setIsOpenModal(false);
+            finishLogin(result.token);
+        }).catch((e: unknown) => {
+            if (!showAccountNotice(e)) handleError(e);
+        });
     }
 
     const handleRecover = async (e: React.FormEvent) => {
@@ -187,6 +182,11 @@ export const LoginPage = ()=> {
                                     <InputPassword placeholder="●●●●●●●●" className="placeholder:tracking-wide"
                                                    {...form.register("password")}/>
                                 </div>
+                                {accountNotice && (
+                                    <p role="alert" className="rounded-md border border-amber-400/70 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/50 dark:bg-amber-950/40 dark:text-amber-100">
+                                        {accountNotice}
+                                    </p>
+                                )}
                                 <div className="mb-3 flex justify-end">
 
                                 <Button
@@ -233,25 +233,25 @@ export const LoginPage = ()=> {
             {/* TOTP code modal */}
             <Modal isOpen={isOpenModal} onClose={() => setIsOpenModal(!isOpenModal)} size="md">
                 <ModalHeader>
-                    {user?.username ? (
+                    {identifier ? (
 
                         <div className="flex gap-3 items-center">
                             <img
                                 className="rounded-full w-10 h-10 ring-1 ring-blue-400 p-1"
                                 alt="user"
-                                src={currentApp?.apiUrl.replace('api/v2', 'pictures/') + user.urlImage || '/new-ccc-isolated-logo.svg'}
+                                src="/new-ccc-isolated-logo.svg"
                             />
                             <div>
                                 <h2 className="font-semibold capitalize">
-                                    {user.fullName}
+                                    {identifier}
                                 </h2>
                                 <p className="text-sm text-zinc-700 dark:text-gray-200 capitalize">
-                                    {'@' + user.username}
+                                    {'@' + identifier}
                                 </p>
                             </div>
                         </div>
                     ) : (
-                        <p className="font-semibold">Confirm your identification</p>
+                        <p className="font-semibold">{t("login.confirmIdentification")}</p>
                     )}
 
                     <RoundedTinyButton onClick={() => setIsOpenModal(!isOpenModal)}>
@@ -280,7 +280,7 @@ export const LoginPage = ()=> {
                             />
                             <Button
                                 type="submit"
-                                disabled={!totpForm.formState.isValid}
+                                disabled={!totpForm.formState.isValid || isLoading}
                                 variant="primary"
                             >
                                 <Spinner hidden={!isLoading} />

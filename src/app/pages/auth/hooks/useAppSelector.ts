@@ -8,8 +8,7 @@ const APPS: AppInfo[] = [
         logo: '/new-ccc-isolated-logo.svg',
         type: 'prod',
         disabled: false,
-        url:"https://controlcentralcarrier.com/#",
-        apiUrl:"https://carriers.dentalautomation.ai/api/v2"
+        url:"https://controlcentralcarrier.com/#"
     },
     {
         id: 'incidents',
@@ -17,8 +16,7 @@ const APPS: AppInfo[] = [
         logo: '/new-incidents-logo.svg',
         type: 'prod',
         disabled: false,
-        url:"https://incidents.controlcentralcarrier.com/#",
-        apiUrl:"https://carriers.dentalautomation.ai/api/v2"
+        url:"https://incidents.controlcentralcarrier.com/#"
     },
     /*{
         id: 'agent',
@@ -26,8 +24,7 @@ const APPS: AppInfo[] = [
         logo: '/agent-logo.svg',
         type: 'dev',
         disabled: false,
-        url:"https://agent.controlcentralcarrier.com",
-        apiUrl:"https://dev-carrier.dentalautomation.ai/api/v2"
+        url:"https://agent.controlcentralcarrier.com"
     },*/
     {
         id: 'agent',
@@ -35,8 +32,7 @@ const APPS: AppInfo[] = [
         logo: '/agent-logo.svg',
         type: 'prod',
         disabled: false,
-        url:"https://agent.controlcentralcarrier.com",
-        apiUrl:"https://carriers.dentalautomation.ai/api/v2"
+        url:"https://agent.controlcentralcarrier.com"
     },
     {
         id: 'orioris',
@@ -44,8 +40,7 @@ const APPS: AppInfo[] = [
         logo: '/orioris-logo.svg',
         type: 'prod',
         disabled: false,
-        url:"https://orioris.controlcentralcarrier.com/",
-        apiUrl:"https://carriers.dentalautomation.ai/api/v2"
+        url:"https://orioris.controlcentralcarrier.com/"
     },
     {
         id: 'dev-cc',
@@ -53,8 +48,7 @@ const APPS: AppInfo[] = [
         logo: '/new-ccc-isolated-logo.svg',
         type: 'dev',
         disabled: false,
-        url:"https://dev.controlcentralcarrier.com/#",
-        apiUrl:"https://dev-carrier.dentalautomation.ai/api/v2"
+        url:"https://dev.controlcentralcarrier.com/#"
     },
     {
         id: 'dev-incidents',
@@ -62,8 +56,7 @@ const APPS: AppInfo[] = [
         logo: '/new-incidents-logo.svg',
         type: 'dev',
         disabled: false,
-        url:"https://dev-incidents.controlcentralcarrier.com/#",
-        apiUrl:"https://dev-carrier.dentalautomation.ai/api/v2"
+        url:"https://dev-incidents.controlcentralcarrier.com/#"
     }
 
 ];
