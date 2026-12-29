@@ -17,11 +17,6 @@ export const throwAuthError = (error: AuthClientError): never => {
     throw new ApiError(message, error.status || 400, error);
 };
 
-export const readToken = (value: unknown) => {
-    if (!value || typeof value !== "object" || !("token" in value)) return undefined;
-    return typeof value.token === "string" && value.token.length > 0 ? value.token : undefined;
-};
-
 export const readAuthErrorCode = (error: unknown) => {
     if (!error || typeof error !== "object" || !("data" in error)) return "";
     const data = error.data;

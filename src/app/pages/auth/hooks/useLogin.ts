@@ -2,8 +2,8 @@ import React from "react";
 import {z} from "zod";
 import i18n from "i18next";
 import {LoginFormData} from "@/app/pages/auth/schema/login.schema.ts";
-import {authClient} from "@/app/libs/auth-client.ts";
-import {readToken, throwAuthError} from "@/app/libs/auth-error.ts";
+import {authClient, clearSessionToken, getSessionToken} from "@/app/libs/auth-client.ts";
+import {throwAuthError} from "@/app/libs/auth-error.ts";
 import {ApiError} from "@/app/types/error.type.ts";
 
 const emailIdentifier = z.email();
@@ -31,6 +31,7 @@ export const useLogin = () => {
     const executeLogin = async (data: LoginFormData) => {
         setIsLoading(true);
         try {
+            clearSessionToken();
             const identifier = data.username.trim();
             const result = emailIdentifier.safeParse(identifier).success
                 ? await authClient.signIn.email({email: identifier, password: data.password})
@@ -38,30 +39,20 @@ export const useLogin = () => {
             if (result.error) throwAuthError(result.error);
             return {
                 twoFactorRequired: Boolean(result.data && "twoFactorRedirect" in result.data && result.data.twoFactorRedirect),
-                token: readToken(result.data),
+                token: getSessionToken(),
             };
         } finally {
             setIsLoading(false);
         }
     };
 
-    const executeGetSession = async () => {
+    const finishSecondFactor = async () => {
         const result = await authClient.getSession();
         if (result.error) throwAuthError(result.error);
-        if (!result.data?.user) return null;
+        if (!result.data?.user) throw new ApiError(i18n.t("authErrors.SESSION_NOT_CREATED"), 401, null);
         return {
             user: asSessionUser(result.data.user),
-            token: readToken(result.data),
-        };
-    };
-
-    const finishSecondFactor = async (error: {message?: string; status?: number; code?: string} | null, data: unknown) => {
-        if (error) throwAuthError(error);
-        const session = await executeGetSession();
-        if (!session) throw new ApiError(i18n.t("authErrors.SESSION_NOT_CREATED"), 401, null);
-        return {
-            user: session.user,
-            token: readToken(data) || session.token,
+            token: getSessionToken(),
         };
     };
 
@@ -69,7 +60,8 @@ export const useLogin = () => {
         setIsLoading(true);
         try {
             const result = await authClient.twoFactor.verifyTotp({code, trustDevice: true});
-            return await finishSecondFactor(result.error, result.data);
+            if (result.error) throwAuthError(result.error);
+            return await finishSecondFactor();
         } finally {
             setIsLoading(false);
         }
@@ -79,7 +71,8 @@ export const useLogin = () => {
         setIsLoading(true);
         try {
             const result = await authClient.twoFactor.verifyBackupCode({code, trustDevice: true});
-            return await finishSecondFactor(result.error, result.data);
+            if (result.error) throwAuthError(result.error);
+            return await finishSecondFactor();
         } finally {
             setIsLoading(false);
         }

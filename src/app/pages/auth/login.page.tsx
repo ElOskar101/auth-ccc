@@ -1,5 +1,4 @@
 import { Label, Input, Button, LinkButton } from "../../components/ui/";
-import {useNavigate} from "react-router-dom";
 import {AppSelector} from "@/app/pages/auth/components/app-selector.tsx";
 import React, {useEffect, useState} from "react";
 import {useTranslation} from "react-i18next";
@@ -32,7 +31,6 @@ import {ApiError} from "@/app/types/error.type.ts";
 export const LoginPage = ()=> {
     useNoIndex();
 
-    const navigate = useNavigate();
     const {isLoading, executeLogin, executeRecover, executeTotp, executeBackupCodeVerification} = useLogin();
     const [email, setEmail] = useState('');
     const [user, setUser] = useState<SessionUser | null>(null);
@@ -84,7 +82,7 @@ export const LoginPage = ()=> {
 
     const handleRedirect = (token:string) => {
         const href = buildAppRedirect(token, url, currentApp?.url);
-        if (href) navigate(href);
+        if (href) window.location.replace(href);
     }
 
     const finishLogin = (token?: string) => {
@@ -289,7 +287,7 @@ export const LoginPage = ()=> {
                             />
                             <Button
                                 type="submit"
-                                disabled={!totpForm.formState.isValid}
+                                disabled={!totpForm.formState.isValid || isLoading}
                                 variant="primary"
                             >
                                 <Spinner hidden={!isLoading} />

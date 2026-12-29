@@ -10,6 +10,7 @@ export const findAppForReturnUrl = (url: URL, apps: AppInfo[]) =>
     });
 
 export const buildAppRedirect = (token: string, returnUrl: URL | null, appUrl?: string) => {
+    // Temporary compatibility with apps that decode the key query parameter.
     const key = btoa(token);
     if (returnUrl) {
         const [path, hashQuery = ""] = returnUrl.hash.split("?");
@@ -17,5 +18,5 @@ export const buildAppRedirect = (token: string, returnUrl: URL | null, appUrl?: 
         params.set("key", key);
         return `${returnUrl.origin}/${path}?${params}`;
     }
-    return appUrl ? `${appUrl}/?key=${key}` : "";
+    return appUrl ? `${appUrl.replace(/\/$/, "")}/?${new URLSearchParams({key})}` : "";
 };
