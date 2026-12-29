@@ -25,7 +25,7 @@ import {InputTOTP} from "@/app/components/ui/totp-input-masked.tsx";
 import {useApiHandler} from "@/app/hooks/userApiErrorHandler.ts";
 import {useNoIndex} from "@/app/hooks/useNoIndex.ts";
 import {buildAppRedirect, findAppForReturnUrl} from "@/app/pages/auth/libs/app-redirect.ts";
-import {AuthError} from "@dr/auth-client";
+import {AuthError} from "@dr/secure-exchange/auth";
 
 export const LoginPage = ()=> {
     useNoIndex();

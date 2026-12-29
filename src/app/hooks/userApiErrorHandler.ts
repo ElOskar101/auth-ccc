@@ -1,4 +1,4 @@
-import {AuthError} from "@dr/auth-client";
+import {AuthError} from "@dr/secure-exchange/auth";
 import {toast} from "sonner";
 import i18n from "i18next";
 
